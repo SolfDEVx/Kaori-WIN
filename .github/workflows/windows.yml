@@ -2,8 +2,6 @@ name: Windows
 
 on:
   workflow_dispatch:
-  push:
-  pull_request:
 
 permissions:
   contents: write
@@ -27,31 +25,31 @@ jobs:
 
       - uses: msys2/setup-msys2@v2
         with:
-          msystem: MINGW64
+          msystem: UCRT64
           update: true
           install: >-
             curl
             unzip
-            mingw-w64-x86_64-gtk4
-            mingw-w64-x86_64-libadwaita
-            mingw-w64-x86_64-python
-            mingw-w64-x86_64-python-pip
-            mingw-w64-x86_64-python-gobject
-            mingw-w64-x86_64-blueprint-compiler
-            mingw-w64-x86_64-meson
-            mingw-w64-x86_64-ninja
-            mingw-w64-x86_64-gettext-tools
-            mingw-w64-x86_64-pkgconf
-            mingw-w64-x86_64-librsvg
-            mingw-w64-x86_64-adwaita-icon-theme
-            mingw-w64-x86_64-gsettings-desktop-schemas
-            mingw-w64-x86_64-gobject-introspection
-            mingw-w64-x86_64-python-pillow
-            mingw-w64-x86_64-python-pyinstaller
-            mingw-w64-x86_64-python-babel
-            mingw-w64-x86_64-python-httpx
-            mingw-w64-x86_64-python-aiohttp
-            mingw-w64-x86_64-webp-pixbuf-loader
+            mingw-w64-ucrt-x86_64-gtk4
+            mingw-w64-ucrt-x86_64-libadwaita
+            mingw-w64-ucrt-x86_64-python
+            mingw-w64-ucrt-x86_64-python-pip
+            mingw-w64-ucrt-x86_64-python-gobject
+            mingw-w64-ucrt-x86_64-blueprint-compiler
+            mingw-w64-ucrt-x86_64-meson
+            mingw-w64-ucrt-x86_64-ninja
+            mingw-w64-ucrt-x86_64-gettext-tools
+            mingw-w64-ucrt-x86_64-pkgconf
+            mingw-w64-ucrt-x86_64-librsvg
+            mingw-w64-ucrt-x86_64-adwaita-icon-theme
+            mingw-w64-ucrt-x86_64-gsettings-desktop-schemas
+            mingw-w64-ucrt-x86_64-gobject-introspection
+            mingw-w64-ucrt-x86_64-python-pillow
+            mingw-w64-ucrt-x86_64-python-pyinstaller
+            mingw-w64-ucrt-x86_64-python-babel
+            mingw-w64-ucrt-x86_64-python-httpx
+            mingw-w64-ucrt-x86_64-python-aiohttp
+            mingw-w64-ucrt-x86_64-webp-pixbuf-loader
 
       - name: Install the remaining Python packages
         run: |
