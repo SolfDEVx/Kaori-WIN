@@ -11,12 +11,13 @@ JAR = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
 
 
 def java_executable() -> str:
+    name = 'java.exe' if sys.platform == 'win32' else 'java'
     home = os.environ.get('JAVA_HOME')
     if home:
-        candidate = os.path.join(home, 'bin', 'java')
+        candidate = os.path.join(home, 'bin', name)
         if os.path.isfile(candidate):
             return candidate
-    return 'java'
+    return name
 
 
 COMMAND = [
@@ -61,8 +62,14 @@ class LocalServer:
         print(f'[kaori]   java:    {COMMAND[0]}')
         print(f'[kaori]   log:     {self.log_path}')
         self.log = open(self.log_path, 'ab')
+        options = {}
+        if sys.platform == 'win32':
+            # No console window for the JVM, and a valid stdin even when
+            # Kaori itself runs windowed (no console attached).
+            options['creationflags'] = subprocess.CREATE_NO_WINDOW
         self.process = subprocess.Popen(
-            COMMAND, stdout=self.log, stderr=subprocess.STDOUT)
+            COMMAND, stdin=subprocess.DEVNULL,
+            stdout=self.log, stderr=subprocess.STDOUT, **options)
         print(f'[kaori]   pid:     {self.process.pid}')
 
     def log_tail(self, lines: int = 40) -> str:
