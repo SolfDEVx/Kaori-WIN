@@ -1,0 +1,127 @@
+name: Windows
+
+on:
+  workflow_dispatch:
+  push:
+  pull_request:
+
+permissions:
+  contents: write
+
+env:
+  JRE_ZULU_BUILD: "25.36.205"
+  JRE_ZULU_JAVA: "25.0.4.1"
+
+jobs:
+  package:
+    name: Package .exe (x64)
+    runs-on: windows-latest
+    timeout-minutes: 75
+    defaults:
+      run:
+        shell: msys2 {0}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          lfs: true
+
+      - uses: msys2/setup-msys2@v2
+        with:
+          msystem: MINGW64
+          update: true
+          install: >-
+            curl
+            unzip
+            mingw-w64-x86_64-gtk4
+            mingw-w64-x86_64-libadwaita
+            mingw-w64-x86_64-python
+            mingw-w64-x86_64-python-pip
+            mingw-w64-x86_64-python-gobject
+            mingw-w64-x86_64-blueprint-compiler
+            mingw-w64-x86_64-meson
+            mingw-w64-x86_64-ninja
+            mingw-w64-x86_64-gettext-tools
+            mingw-w64-x86_64-pkgconf
+            mingw-w64-x86_64-librsvg
+            mingw-w64-x86_64-adwaita-icon-theme
+            mingw-w64-x86_64-gsettings-desktop-schemas
+            mingw-w64-x86_64-gobject-introspection
+            mingw-w64-x86_64-python-pillow
+            mingw-w64-x86_64-python-pyinstaller
+            mingw-w64-x86_64-python-babel
+            mingw-w64-x86_64-python-httpx
+            mingw-w64-x86_64-python-aiohttp
+            mingw-w64-x86_64-webp-pixbuf-loader
+
+      - name: Install the remaining Python packages
+        run: |
+          python -m pip install --break-system-packages \
+            diskcache "gql[aiohttp,websockets,httpx]"
+
+      - name: Import check
+        run: |
+          python -c "import gi; gi.require_version('Gtk','4.0'); gi.require_version('Adw','1'); from gi.repository import Gtk, Adw; print('GTK', Gtk.get_major_version(), Gtk.get_minor_version())"
+
+      - name: Build
+        run: bash windows/build.sh
+
+      - name: Smoke-test the bundled server
+        run: |
+          res="$PWD/dist/Kaori/_internal"
+          cd "$(mktemp -d)"
+          "$res/runtime/bin/java.exe" \
+            -Dsuwayomi.tachidesk.config.server.systemTrayEnabled=false \
+            -Dsuwayomi.tachidesk.config.server.initialOpenInBrowserEnabled=false \
+            -Dsuwayomi.tachidesk.config.server.kcefEnabled=false \
+            -jar "$(cygpath -w "$res/Suwayomi-Server.jar")" > server.log 2>&1 &
+          pid=$!
+          ok=0
+          for i in $(seq 1 120); do
+            if curl -fsS -X POST -H 'Content-Type: application/json' \
+                 -d '{"query":"{ __typename }"}' \
+                 http://localhost:4567/api/graphql > /dev/null 2>&1; then
+              ok=1
+              echo "server ready after ${i}s"
+              break
+            fi
+            kill -0 $pid 2>/dev/null || break
+            sleep 1
+          done
+          kill $pid 2>/dev/null || true
+          if [ $ok != 1 ]; then
+            echo "server never became ready" >&2
+            tail -n 80 server.log >&2
+            exit 1
+          fi
+
+      - name: Read the version
+        run: |
+          version=$(cat build/version)
+          echo "KAORI_VERSION=$version" >> "$GITHUB_ENV"
+
+      - name: Create the installer
+        shell: pwsh
+        run: |
+          choco install innosetup -y --no-progress
+          & "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" "/DAppVersion=$env:KAORI_VERSION" windows\kaori.iss
+
+      - name: Create the portable .zip
+        shell: pwsh
+        run: |
+          Compress-Archive -Path dist\Kaori -DestinationPath "dist\Kaori-$env:KAORI_VERSION-windows-x64-portable.zip"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Kaori-Windows-x64
+          path: |
+            dist/Kaori-*-setup.exe
+            dist/Kaori-*-portable.zip
+          compression-level: 0
+
+      - name: Attach to release
+        if: startsWith(github.ref, 'refs/tags/')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            dist/Kaori-*-setup.exe
+            dist/Kaori-*-portable.zip
